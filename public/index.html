@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Travel & Expense</title>
+    <style>
+
+        body { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; margin: 0; padding: 0; background-color: #f0f2f5; color: #333; }
+        header { background-color: white; padding: 15px 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        h1 { margin: 0; font-size: 1.2rem; color: #2c3e50; cursor: pointer; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .hidden { display: none !important; }
+
+        .btn { padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px; }
+        .btn-primary { background-color: #4A90E2; color: white; }
+        .btn-secondary { background-color: #ddd; color: #333; }
+        .btn:hover { opacity: 0.9; }
+
+        .banner-grid { display: grid; gap: 20px; }
+        .travel-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px; padding: 30px 20px; color: white;
+            cursor: pointer; position: relative; overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); transition: transform 0.2s;
+        }
+        .travel-banner:hover { transform: translateY(-3px); }
+        .travel-banner h2 { margin: 0 0 5px 0; font-size: 1.4rem; }
+        .travel-banner p { margin: 0; opacity: 0.9; font-size: 0.9rem; }
+        
+        .btn-delete-trip {
+            position: absolute; top: 15px; right: 15px;
+            background: rgba(0,0,0,0.2); border: none; color: white;
+            width: 30px; height: 30px; border-radius: 50%;
+            cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
+            z-index: 10; transition: background 0.2s;
+        }
+        .btn-delete-trip:hover { background: #ff4444; }
+
+        .travel-banner[data-city="오사카"] { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #444; }
+        .travel-banner[data-city="도쿄"] { background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%); color: #444; }
+        .travel-banner[data-city="런던"] { background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); color: #444; }
+        
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #eee; border-radius: 8px; box-sizing: border-box; margin-bottom: 10px; font-size: 1rem; }
+        
+        .day-card { border-left: 4px solid #4A90E2; background: #f8f9fa; padding: 15px; margin-bottom: 10px; border-radius: 0 8px 8px 0; }
+        .place-item { background: white; padding: 10px; margin-top: 5px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-size: 0.95rem; }
+        .category-badge { font-size: 0.75rem; background: #eee; padding: 2px 6px; border-radius: 4px; color: #666; margin-left: 5px; }
+
+        .expense-item { padding: 15px 0; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+        .krw-price { font-weight: bold; color: #e74c3c; }
+        .original-price { font-size: 0.85rem; color: #999; margin-left: 5px; }
+
+        .tab-container { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn {
+            flex: 1; padding: 12px; border: none; border-radius: 8px;
+            background-color: #e0e0e0; color: #666; font-weight: bold; cursor: pointer; transition: 0.3s;
+        }
+        .tab-btn.active { background-color: #333; color: white; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1 onclick="goHome()">✈️ My Trip Log</h1>
+        <select id="userSelect" style="width: auto; margin:0;" onchange="renderTravels()">
+            <option value="1">철수 (User 1)</option>
+            <option value="2">영희 (User 2)</option>
+        </select>
+    </header>
+
+    <div class="container">
+        
+        <div id="view-list">
+            <h2 style="margin-bottom: 20px;">어디로 떠나시나요?</h2>
+            <div class="banner-grid" id="bannerContainer">
+                </div>
+            
+            <div style="text-align: center; margin-top: 30px; color: #666; cursor: pointer; padding: 20px; border: 2px dashed #ccc; border-radius: 15px;" onclick="openPlanner()">
+                + 새로운 여행 계획하기
+            </div>
+        </div>
+
+        <div id="view-planner" class="hidden">
+            <div class="card">
+                <h2>🗓️ 새 여행 일정 만들기</h2>
+                
+                <label>여행 제목 (선택사항)</label>
+                <input type="text" id="planTitle" placeholder="예: 30살 기념 우정 여행 (비워두면 자동 생성)">
+
+                <label>언제 떠나시나요?</label>
+                <input type="date" id="planStartDate">
+
+                <label>어디로 가시나요?</label>
+                <select id="planCity">
+                    <option value="오사카">🇯🇵 오사카</option>
+                    <option value="도쿄">🇯🇵 도쿄</option>
+                    <option value="후쿠오카">🇯🇵 후쿠오카</option>
+                    <option value="다낭">🇻🇳 다낭</option>
+                    <option value="방콕">🇹🇭 방콕</option>
+                    <option value="타이베이">🇹🇼 타이베이</option>
+                    <option value="싱가포르">🇸🇬 싱가포르</option>
+                    <option value="홍콩">🇭🇰 홍콩</option>
+                    <option value="파리">🇫🇷 파리</option>
+                    <option value="런던">🇬🇧 런던</option>
+                </select>
+
+                <label>며칠 동안 가나요?</label>
+                <input type="number" id="planDays" placeholder="일수 (예: 3)" value="3" min="1" max="10">
+
+                <button class="btn btn-primary" onclick="generateSchedule()">AI 일정 생성하기</button>
+                <button class="btn btn-secondary" onclick="goHome()">취소</button>
+            </div>
+
+            <div id="planResult" class="hidden">
+                <div class="card">
+                    <h3 id="planResultTitle">추천 일정</h3>
+                    <div id="weatherInfo" style="margin-bottom: 15px; font-weight: bold; color: #4A90E2;"></div>
+                    <div id="itineraryBox"></div>
+                    <button class="btn btn-primary" style="background-color: #27ae60;" onclick="saveNewTravel()">이 일정으로 여행 시작! ✈️</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-detail" class="hidden">
+            <div style="display:flex; align-items:center; margin-bottom:10px;">
+                <button onclick="goHome()" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">←</button>
+                <h2 id="detailTitle" style="margin-left:10px;">여행 제목</h2>
+            </div>
+
+            <div class="tab-container">
+                <button class="tab-btn active" onclick="switchTab('schedule')" id="tab-btn-schedule">🗓️ 일정표</button>
+                <button class="tab-btn" onclick="switchTab('expense')" id="tab-btn-expense">💸 가계부</button>
+            </div>
+
+            <div id="tab-content-schedule">
+                <div class="card" id="savedItineraryContainer">
+                    </div>
+            </div>
+
+            <div id="tab-content-expense" class="hidden">
+                <div style="background:#333; color:white; padding:20px; border-radius:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>총 지출</span>
+                    <span id="detailTotal" style="font-size:1.3rem; font-weight:bold;">0원</span>
+                </div>
+                <br>
+                <div class="card">
+                    <h3>💸 지출 추가</h3>
+                    <div style="display:flex; gap:5px;">
+                        <input type="text" id="inputItem" placeholder="내용 (예: 라멘)">
+                        <input type="date" id="inputDate">
+                    </div>
+                    <div style="display:flex; gap:5px;">
+                        <select id="inputCurrency" style="flex:1;">
+                            <option value="KRW">KRW (대한민국 원)</option>
+                            <option value="JPY">JPY (일본 엔)</option>
+                            <option value="USD">USD (미국 달러)</option>
+                            <option value="EUR">EUR (유럽 유로)</option>
+                            <option value="GBP">GBP (영국 파운드)</option>
+                            <option value="VND">VND (베트남 동)</option>
+                            <option value="THB">THB (태국 바트)</option>
+                            <option value="TWD">TWD (대만 달러)</option>
+                            <option value="SGD">SGD (싱가포르 달러)</option>
+                            <option value="HKD">HKD (홍콩 달러)</option>
+                        </select>
+                        <input type="number" id="inputAmount" placeholder="금액" style="flex:2;">
+                    </div>
+                    <button class="btn btn-primary" onclick="addExpense()">저장</button>
+                </div>
+                <div class="card" id="expenseListContainer">
+                    </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const API_URL_EXPENSE = 'http://localhost:3000/api/expenses';
+        const API_URL_SCHEDULE = 'http://localhost:3000/api/schedule';
+        
+        let currentTravelId = null; 
+        let tempItineraryData = null; 
+
+        let myTravels = [
+            { 
+                id: 1, 
+                city: "오사카", 
+                title: "🇯🇵 3박 4일 오사카 먹방", 
+                date: "2025.11.21 ~ 2025.11.24", 
+                itinerary: [
+                    {
+                        day: 1,
+                        spots: [
+                            { place_name: "도톤보리", place_category: "관광지" },
+                            { place_name: "이치란 라멘 본점", place_category: "맛집" },
+                            { place_name: "신세카이", place_category: "관광지" }
+                        ]
+                    },
+                    {
+                        day: 2,
+                        spots: [
+                            { place_name: "유니버설 스튜디오 재팬", place_category: "관광지" },
+                            { place_name: "해리포터 앤드 더 포비든 저니", place_category: "액티비티" },
+                            { place_name: "유니버설 시티워크", place_category: "쇼핑" }
+                        ]
+                    },
+                    {
+                        day: 3,
+                        spots: [
+                            { place_name: "오사카 성", place_category: "관광지" },
+                            { place_name: "우메다 스카이 빌딩", place_category: "관광지" },
+                            { place_name: "햅파이브 관람차", place_category: "쇼핑" }
+                        ]
+                    },
+                    {
+                        day: 4,
+                        spots: [
+                            { place_name: "구로몬 시장", place_category: "맛집" },
+                            { place_name: "간사이 공항 면세점", place_category: "쇼핑" }
+                        ]
+                    }
+                ]
+            },
+            { 
+                id: 2, 
+                city: "런던", 
+                title: "🇬🇧 런던 해리포터 투어", 
+                date: "2025.12.01 ~ 2025.12.10", 
+                itinerary: [
+                    {
+                        day: 1,
+                        spots: [
+                            { place_name: "타워 브리지", place_category: "관광지" },
+                            { place_name: "버로우 마켓", place_category: "맛집" },
+                            { place_name: "더 샤드", place_category: "관광지" }
+                        ]
+                    },
+                    {
+                        day: 2,
+                        spots: [
+                            { place_name: "해리포터 스튜디오", place_category: "관광지" },
+                            { place_name: "기념품 샵", place_category: "쇼핑" }
+                        ]
+                    },
+                    {
+                        day: 3,
+                        spots: [
+                            { place_name: "대영 박물관", place_category: "관광지" },
+                            { place_name: "코벤트 가든", place_category: "쇼핑" },
+                            { place_name: "플랫 아이언", place_category: "맛집" }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        function hideAllViews() {
+            document.getElementById('view-list').classList.add('hidden');
+            document.getElementById('view-planner').classList.add('hidden');
+            document.getElementById('view-detail').classList.add('hidden');
+        }
+
+        function goHome() {
+            hideAllViews();
+            document.getElementById('view-list').classList.remove('hidden');
+            renderTravels();
+        }
+
+        function openPlanner() {
+            hideAllViews();
+            document.getElementById('view-planner').classList.remove('hidden');
+            document.getElementById('planResult').classList.add('hidden');
+            document.getElementById('planTitle').value = '';
+            document.getElementById('planStartDate').valueAsDate = new Date();
+            tempItineraryData = null; 
+        }
+
+        function openDetail(travelId, title) {
+            currentTravelId = travelId;
+            hideAllViews();
+            document.getElementById('view-detail').classList.remove('hidden');
+            document.getElementById('detailTitle').innerText = title;
+            document.getElementById('inputDate').valueAsDate = new Date();
+
+            switchTab('schedule'); 
+
+            const travel = myTravels.find(t => t.id === travelId);
+            renderSavedItinerary(travel ? travel.itinerary : null);
+
+            fetchExpenses(travelId);
+        }
+
+        function switchTab(tabName) {
+            document.getElementById('tab-btn-schedule').classList.remove('active');
+            document.getElementById('tab-btn-expense').classList.remove('active');
+            
+            document.getElementById('tab-content-schedule').classList.add('hidden');
+            document.getElementById('tab-content-expense').classList.add('hidden');
+
+            if (tabName === 'schedule') {
+                document.getElementById('tab-btn-schedule').classList.add('active');
+                document.getElementById('tab-content-schedule').classList.remove('hidden');
+            } else {
+                document.getElementById('tab-btn-expense').classList.add('active');
+                document.getElementById('tab-content-expense').classList.remove('hidden');
+            }
+        }
+
+        function renderTravels() {
+            const container = document.getElementById('bannerContainer');
+            container.innerHTML = '';
+
+            myTravels.forEach(travel => {
+                const div = document.createElement('div');
+                div.className = 'travel-banner';
+                div.setAttribute('data-city', travel.city);
+                div.onclick = () => openDetail(travel.id, travel.title);
+
+                div.innerHTML = `
+                    <button class="btn-delete-trip" onclick="deleteTravel(event, ${travel.id})">🗑️</button>
+                    <h2>${travel.title}</h2>
+                    <p>📅 ${travel.date}</p>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function deleteTravel(event, id) {
+            event.stopPropagation();
+            if(confirm("정말로 이 여행 일정을 삭제하시겠습니까?")) {
+                myTravels = myTravels.filter(t => t.id !== id);
+                renderTravels();
+            }
+        }
+
+        async function generateSchedule() {
+            const city = document.getElementById('planCity').value;
+            const days = document.getElementById('planDays').value;
+
+            try {
+                const res = await fetch(API_URL_SCHEDULE, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ city, days })
+                });
+                if(!res.ok) throw new Error("서버 통신 실패");
+                const data = await res.json();
+                
+                tempItineraryData = data.itinerary; 
+                renderItinerary(data.itinerary, city, days, 'itineraryBox'); 
+                
+                document.getElementById('weatherInfo').innerText = `☀️ 현재 날씨: ${data.weather.desc} (${data.weather.temp}°C)`;
+                document.getElementById('planResultTitle').innerText = `${city} ${days}일 추천 코스`;
+                document.getElementById('planResult').classList.remove('hidden');
+
+            } catch (error) {
+                alert("일정 생성 오류: " + error.message);
+            }
+        }
+
+        function renderItinerary(itinerary, city, days, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            if (!itinerary) {
+                container.innerHTML = '<div style="text-align:center; color:#888; padding:20px;">저장된 일정이 없습니다.</div>';
+                return;
+            }
+
+            itinerary.forEach(dayPlan => {
+                let html = `<div class="day-card"><strong>Day ${dayPlan.day}</strong>`;
+                dayPlan.spots.forEach(spot => {
+                    html += `
+                        <div class="place-item">
+                            ${spot.place_name} 
+                            <span class="category-badge">${spot.place_category}</span>
+                        </div>`;
+                });
+                html += `</div>`;
+                container.innerHTML += html;
+            });
+        }
+
+        function renderSavedItinerary(itinerary) {
+            const container = document.getElementById('savedItineraryContainer');
+            container.innerHTML = '';
+            
+            if (!itinerary) {
+                container.innerHTML = '<div style="text-align:center; color:#888; padding:20px;">아직 일정이 저장되지 않았습니다.</div>';
+                return;
+            }
+            itinerary.forEach(dayPlan => {
+                let html = `<div class="day-card"><strong>Day ${dayPlan.day}</strong>`;
+                dayPlan.spots.forEach(spot => {
+                    html += `
+                        <div class="place-item">
+                            ${spot.place_name} 
+                            <span class="category-badge">${spot.place_category}</span>
+                        </div>`;
+                });
+                html += `</div>`;
+                container.innerHTML += html;
+            });
+        }
+
+        function saveNewTravel() {
+            const city = document.getElementById('planCity').value;
+            const days = parseInt(document.getElementById('planDays').value);
+            let title = document.getElementById('planTitle').value; 
+            const startDateVal = document.getElementById('planStartDate').value;
+            
+            if (!title) {
+                title = `${city} ${days}일 여행`;
+            }
+
+            let dateStr = "날짜 미정";
+            if (startDateVal) {
+                const startDate = new Date(startDateVal);
+                const endDate = new Date(startDate);
+                endDate.setDate(startDate.getDate() + days - 1);
+
+                const format = (d) => d.toISOString().split('T')[0].replace(/-/g, '.');
+                dateStr = `${format(startDate)} ~ ${format(endDate)}`;
+            }
+
+            const newId = myTravels.length > 0 ? myTravels[myTravels.length-1].id + 1 : 1;
+            
+            myTravels.push({
+                id: newId,
+                city: city,
+                title: title, 
+                date: dateStr,
+                itinerary: tempItineraryData 
+            });
+            
+            alert(`"${title}"이(가) 저장되었습니다!`);
+            goHome();
+        }
+
+        async function fetchExpenses(travelId) {
+            const userId = document.getElementById('userSelect').value;
+            const container = document.getElementById('expenseListContainer');
+            try {
+                const res = await fetch(`${API_URL_EXPENSE}?travel_id=${travelId}`, {
+                    headers: { 'mock-user-id': userId }
+                });
+                const json = await res.json();
+                document.getElementById('detailTotal').innerText = (json.total_spent_krw || 0).toLocaleString() + '원';
+                container.innerHTML = '';
+                if(json.data.length === 0) {
+                    container.innerHTML = '<div style="padding:20px; text-align:center; color:#888;">지출 내역이 없습니다.</div>';
+                    return;
+                }
+                json.data.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'expense-item';
+                    div.innerHTML = `
+                        <div>
+                            <div style="font-weight:bold;">${item.title}</div>
+                            <div style="font-size:0.8rem; color:#888;">${item.expense_date.substring(0,10)}</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div class="krw-price">${item.amount_krw.toLocaleString()}원</div>
+                            <div class="original-price">${Number(item.amount_foreign).toLocaleString()} ${item.currency}</div>
+                        </div>
+                        <button onclick="deleteExpense(${item.id})" style="border:none; background:none; color:#ccc; margin-left:10px; cursor:pointer;">✕</button>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (error) { console.error(error); }
+        }
+
+        async function addExpense() {
+            const userId = document.getElementById('userSelect').value;
+            const title = document.getElementById('inputItem').value;
+            const date = document.getElementById('inputDate').value;
+            const currency = document.getElementById('inputCurrency').value;
+            const amount = document.getElementById('inputAmount').value;
+            if(!title || !amount) return alert("내용과 금액을 입력해주세요.");
+            try {
+                const res = await fetch(API_URL_EXPENSE, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, travel_id: currentTravelId, title, date, currency, amount })
+                });
+                if(res.ok) {
+                    document.getElementById('inputItem').value = '';
+                    document.getElementById('inputAmount').value = '';
+                    fetchExpenses(currentTravelId);
+                } else alert("저장 실패");
+            } catch (error) { console.error(error); }
+        }
+
+        async function deleteExpense(id) {
+            if(!confirm("삭제하시겠습니까?")) return;
+            await fetch(`${API_URL_EXPENSE}/${id}`, { method: 'DELETE' });
+            fetchExpenses(currentTravelId);
+        }
+
+        renderTravels();
+    </script>
+</body>
+</html>
